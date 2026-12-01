@@ -161,6 +161,19 @@ export interface RedeemResult {
 // Redeems points toward a quotation, capped by BOTH the customer's balance
 // and MAX_REDEMPTION_PCT of the quotation total (they always pay >= 50% cash):
 //   applied = min(pointsValueInDollars, 50% x quotationTotal)
+// What redeemPointsForQuotation WOULD take off a total, without touching points.
+// Used to price a card payment before the booking exists.
+export async function previewRedemption(profileId: string, total: number): Promise<number> {
+  const [conversionRate, { data: balanceRow }] = await Promise.all([
+    getConversionRate(),
+    rewardsCreditRepo.findBalance(profileId),
+  ])
+  const points = (balanceRow?.points_balance as number | undefined) ?? 0
+  const available = conversionRate > 0 ? points / conversionRate : 0
+  const cap = Math.round(total * MAX_REDEMPTION_PCT * 100) / 100
+  return Math.max(0, Math.round(Math.min(available, cap) * 100) / 100)
+}
+
 export async function redeemPointsForQuotation(
   profileId:      string,
   quotationId:    string,

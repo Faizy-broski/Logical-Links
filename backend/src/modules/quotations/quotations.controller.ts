@@ -1,3 +1,5 @@
+import { env } from '../../lib/env'
+import { AppError } from '../../lib/errors'
 import { Request, Response, NextFunction } from 'express'
 import * as service from './quotations.service'
 import { ok, created, noContent, paginated, parsePagination } from '../../lib/response'
@@ -78,6 +80,10 @@ export async function create(req: Request, res: Response, next: NextFunction): P
 // quotation directly at its decided status; see service.decideAutoQuote.
 export async function decideAutoQuote(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
+    // With card payments on, a residential booking only happens after payment.
+    if (env.STRIPE_SECRET_KEY && req.user!.role === 'residential' && (req.body as DecideAutoQuoteDto).decision === 'accept') {
+      throw AppError.badRequest('Payment is required to book — please refresh the page and try again')
+    }
     const quotation = await service.decideAutoQuote(
       req.body as DecideAutoQuoteDto,
       req.user!.id,

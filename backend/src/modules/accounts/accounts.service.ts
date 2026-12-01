@@ -130,6 +130,17 @@ async function syncPortalAccess(accountId: string, status: CorporatePipelineStat
     .eq('account_id', accountId)
     .is('deleted_at', null)
 
+  // Granting access must also revive the company's primary login if it was
+  // previously removed — otherwise the account reads "Active" but cannot sign in.
+  if (allowed) {
+    await supabase
+      .from('profiles')
+      .update({ is_approved: true, is_active: true, deleted_at: null, updated_at: new Date().toISOString() })
+      .eq('account_id', accountId)
+      .eq('company_role', 'company_admin')
+      .not('deleted_at', 'is', null)
+  }
+
   // Moving OUT of a portal-access stage (suspend → inactive, deactivate → lost,
   // etc.) — kill live sessions so the block takes effect now, not on next
   // token refresh. Same treatment reject already gives.

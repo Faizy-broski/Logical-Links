@@ -130,7 +130,31 @@ export function supportPathForRole(role: string | undefined): string | null {
 // Where to send a user right after they authenticate: the dashboard page that
 // picks up whatever they started on the landing page (quote → Get a Quote,
 // support request → Support), otherwise their role's dashboard.
+// "Book Now" on the Services page: remember where to land after sign-in or
+// registration (any method, Google included). Only used if the new user's role
+// may open that page; consumed once.
+const RETURN_KEY = "ll:post-auth-return";
+
+export function setPostAuthReturn(path: string): void {
+  try { localStorage.setItem(RETURN_KEY, JSON.stringify({ path, ts: Date.now() })); } catch { /* ignore */ }
+}
+
+function takePostAuthReturn(role: string | undefined): string | null {
+  try {
+    const raw = localStorage.getItem(RETURN_KEY);
+    if (!raw) return null;
+    const { path, ts } = JSON.parse(raw) as { path: string; ts: number };
+    localStorage.removeItem(RETURN_KEY);
+    if (Date.now() - ts > TTL_MS) return null;
+    return role === "residential" && path.startsWith("/residential/") ? path : null;
+  } catch {
+    return null;
+  }
+}
+
 export function postAuthPath(role: string | undefined): string {
+  const returnTo = takePostAuthReturn(role);
+  if (returnTo) return returnTo;
   if (peekPendingQuote()) {
     const quotePath = quotePathForRole(role);
     if (quotePath) return quotePath;

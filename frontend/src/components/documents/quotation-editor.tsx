@@ -43,10 +43,10 @@ import {
 import { useConvertQuotationToInvoice } from "@/hooks/use-invoices";
 import { useAccounts } from "@/hooks/use-accounts";
 import { useAdditionalCharges } from "@/hooks/use-additional-charges";
-import { useCalculatePrice } from "@/hooks/use-pricing";
+import { useCalculatePrice, useDrivingDistance, useTaxSettings } from "@/hooks/use-pricing";
 import { CompanyLogo } from "@/components/ui/company-logo";
 import { AddressAutocomplete } from "@/components/ui/address-autocomplete";
-import { geocodeAddress, haversineDistanceKm, type AddressSuggestion, type Coordinates } from "@/lib/utils/geocode";
+import { geocodeAddress, type AddressSuggestion, type Coordinates } from "@/lib/utils/geocode";
 import { LAST_MILE_SERVICE_TYPE_LABELS } from "@/components/deliveries/sheets/delivery-form-fields";
 
 // ── Schema ────────────────────────────────────────────────────────────────────
@@ -249,9 +249,8 @@ export function QuotationEditor({ profileId, quotation, redirectTo, isAdmin, loa
     city: quotation?.destination_city ?? "", state: quotation?.destination_state ?? "", postcode: quotation?.destination_postcode ?? "",
   });
 
-  const distanceKm = originCoords && destinationCoords
-    ? Math.round(haversineDistanceKm(originCoords, destinationCoords) * 10) / 10
-    : (quotation?.distance_km ?? null);
+  const drivingKm = useDrivingDistance(originCoords ?? null, destinationCoords ?? null);
+  const distanceKm = drivingKm ?? quotation?.distance_km ?? null;
 
   async function handleAddressBlur(field: "origin" | "destination", address: string) {
     setGeocoding(field);
@@ -289,10 +288,18 @@ export function QuotationEditor({ profileId, quotation, redirectTo, isAdmin, loa
       notes:           quotation?.notes ?? "",
       terms:           quotation?.terms ?? "Standard freight terms apply.",
       discount:        quotation?.discount ?? 0,
-      taxRate:         quotation?.tax_rate ?? 0.1,
+      taxRate:         quotation?.tax_rate ?? 0,
     },
     mode: "onTouched",
   });
+
+  // New documents (and unpriced requests) pick up HST when it is switched on.
+  const hstRate = useTaxSettings().data?.data.rate ?? 0;
+  useEffect(() => {
+    if ((!quotation || quotation.status === "requested") && hstRate > 0) form.setValue("taxRate", hstRate);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hstRate]);
+
 
   const watchedDiscount = form.watch("discount");
   const watchedTaxRate  = form.watch("taxRate");

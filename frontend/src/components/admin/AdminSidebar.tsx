@@ -52,6 +52,7 @@ const baseNavigation = [
   { label: "Carriers", href: "/admin/carriers", icon: Container, permission: "carriers.view" },
   { label: "Quotations", href: "/admin/quotations", icon: FileQuestion, permission: "quotations.view" },
   { label: "Invoices", href: "/admin/invoices", icon: FileText, permission: "invoices.view" },
+  { label: "Payments", href: "/admin/payments", icon: DollarSign, permission: "invoices.view" },
   { label: "Rewards", href: "/admin/rewards", icon: Gift, permission: "rewards.view" },
   { label: "Tiers", href: "/admin/tiers", icon: Award, permission: "tiers.view" },
   { label: "Support", href: "/admin/support", icon: LifeBuoy, permission: "support.view" },
@@ -100,10 +101,10 @@ export default function AdminSidebar({ isOpen = false, onClose }: Props) {
   const navigation = [
     ...baseNavigation.slice(0, 2),
     ...(canViewEmployees ? [{ label: "Employees", href: "/admin/employees", icon: Shield }] : []),
-    ...baseNavigation.slice(2, 12),
+    ...baseNavigation.slice(2, 13),
     ...(canViewPricing ? [{ label: "Pricing Settings", href: "/admin/settings/delivery-rates", icon: DollarSign }] : []),
     ...(canManagePermissions ? [{ label: "Roles & Permissions", href: "/admin/settings/roles", icon: Settings }] : []),
-    ...baseNavigation.slice(12),
+    ...baseNavigation.slice(13),
   ].filter((item) => !("permission" in item) || item.permission === null || permissionMap[item.permission]);
 
   const [mode, setMode] = useState<SidebarMode>("expanded");

@@ -255,6 +255,14 @@ export function InvoiceDetailsSheet({ open, onClose, invoiceId, onEditClick }: I
                       <span className="text-sm font-semibold tabular-nums text-foreground">{value}</span>
                     </div>
                   ))}
+                  {invoice.cancellation_fee != null && (
+                    <div className="border-b border-card-border px-5 py-3 text-sm">
+                      <p className="font-semibold text-foreground">Cancellation adjustment</p>
+                      <p className="mt-0.5 text-xs text-muted">Carrier cancellation fee charged for the cancelled shipment.</p>
+                      <div className="mt-2 flex justify-between"><span className="text-muted">Carrier cancellation fee</span><span className="tabular-nums text-foreground">{fmtCurrency(Number(invoice.cancellation_fee))}</span></div>
+                      <div className="mt-1 flex justify-between"><span className="text-muted">Refund due</span><span className="font-semibold tabular-nums text-foreground">{fmtCurrency(Number(invoice.cancellation_refund ?? 0))}</span></div>
+                    </div>
+                  )}
                   <div className={`flex items-center justify-between px-5 py-4 ${invoice.balance_due > 0 ? "bg-danger/5" : "bg-green-500/5"}`}>
                     <span className="text-sm font-semibold text-foreground">Balance Due</span>
                     <span className={`text-base font-bold tabular-nums ${invoice.balance_due > 0 ? "text-danger" : "text-green-600"}`}>

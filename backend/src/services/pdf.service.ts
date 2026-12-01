@@ -61,6 +61,8 @@ interface InvoiceData {
   total:                number
   amount_paid:          number
   balance_due:          number
+  cancellation_fee?:    number | null
+  cancellation_refund?: number | null
   currency:             string
   shipments?:           { load_number: string; origin_city: string; destination_city: string } | null
   profiles?:            { full_name: string | null; email: string } | null
@@ -432,6 +434,16 @@ export async function generateAndUploadInvoicePdf(data: InvoiceData): Promise<st
       { label: 'Amount Paid', value: data.amount_paid },
       { label: 'Balance Due', value: data.balance_due, bold: true },
     ])
+    // Corporate cancellation: shown as a separate adjustment under the totals.
+    if (data.cancellation_fee != null) {
+      doc.fillColor(DARK).font('Helvetica-Bold').fontSize(9).text('CANCELLATION ADJUSTMENT', MARGIN, y)
+      y += 14
+      doc.fillColor(GREY).font('Helvetica').fontSize(9)
+        .text('Carrier cancellation fee charged for the cancelled shipment.', MARGIN, y)
+        .text(`Carrier cancellation fee: ${fmt(Number(data.cancellation_fee), data.currency)}`, MARGIN, y + 13)
+        .text(`Refund due: ${fmt(Number(data.cancellation_refund ?? 0), data.currency)}`, MARGIN, y + 26)
+      y += 46
+    }
     y = notesSection(doc, y, data.notes, data.terms, data.payment_instructions ?? null)
 
     pageFooter(doc, 1, 1)

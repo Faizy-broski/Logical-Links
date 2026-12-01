@@ -78,6 +78,28 @@ export function useDecideResidentialQuote() {
   });
 }
 
+// Residential card payment (Stripe hosted checkout). `enabled: false` means the
+// server has no Stripe key, so the booking goes through without payment.
+export function useStartCheckout() {
+  return useMutation({
+    mutationFn: (dto: DecideAutoQuoteDto) =>
+      api.post<ApiResponse<{ enabled: boolean; url: string | null }>>("/api/v1/payments/checkout", dto),
+  });
+}
+
+export function useConfirmPayment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (sessionId: string) =>
+      api.post<ApiResponse<{ status: string }>>("/api/v1/payments/confirm", { sessionId }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: KEYS.all });
+      qc.invalidateQueries({ queryKey: ["rewards-credit-summary"] });
+      qc.invalidateQueries({ queryKey: ["rewards-credit-history"] });
+    },
+  });
+}
+
 export function useDecideCorporateQuote() {
   const qc = useQueryClient();
   return useMutation({

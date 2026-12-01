@@ -14,12 +14,12 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { AddressAutocomplete } from "@/components/ui/address-autocomplete";
 import { TermsAcceptanceModal, TERMS_VERSION } from "@/components/documents/terms-acceptance-modal";
 
-import { geocodeAddressFull, haversineDistanceKm, type AddressSuggestion, type Coordinates } from "@/lib/utils/geocode";
+import { geocodeAddressFull, type AddressSuggestion, type Coordinates } from "@/lib/utils/geocode";
 import { dateInputValueToIso } from "@/lib/utils/format-date";
 import { useDeliveryRates } from "@/hooks/use-delivery-rates";
 import { useServiceLevels } from "@/hooks/use-service-levels";
 import { useAdditionalCharges } from "@/hooks/use-additional-charges";
-import { useCalculatePrice } from "@/hooks/use-pricing";
+import { useCalculatePrice, useDrivingDistance } from "@/hooks/use-pricing";
 import { useMe } from "@/hooks/use-users";
 import { useMyProfile } from "@/hooks/use-accounts";
 import { useRequestCorporateQuote, useDecideCorporateQuote } from "@/hooks/use-quotations";
@@ -164,9 +164,7 @@ export default function RequestCorporateQuotePage() {
     }
   }, [levels, serviceLevel]);
 
-  const distanceKm = origin.coords && destination.coords
-    ? Math.round(haversineDistanceKm(origin.coords, destination.coords) * 10) / 10
-    : null;
+  const distanceKm = useDrivingDistance(origin.coords ?? null, destination.coords ?? null);
 
   // Fills coords AND city/state/postcode from a plain blur (typed address,
   // never clicked from the dropdown) — mirrors the residential flow.
@@ -538,7 +536,8 @@ export default function RequestCorporateQuotePage() {
                       <p className="text-xs text-muted">No charges on this quote.</p>
                     )}
                     <div className="border-t border-card-border pt-1.5">
-                      <Row label="Total" value={breakdown.subtotal} bold />
+                      {breakdown.tax > 0 && <Row label="HST" value={breakdown.tax} />}
+                      <Row label="Total" value={breakdown.total} bold />
                     </div>
                   </div>
                 </div>

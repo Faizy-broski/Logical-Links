@@ -80,8 +80,9 @@ export default function Contact() {
   // "/#quote" (footer, services page, access hub) lands with the quote form
   // already open; the header CTA opens it in place via openContactForm.
   useEffect(() => {
-    if (window.location.hash === "#quote") {
-      setActive("quote");
+    const hash = window.location.hash;
+    if (hash === "#quote" || hash === "#inquiry") {
+      setActive(hash === "#inquiry" ? "inquiry" : "quote");
       document
         .getElementById(CONTACT_SECTION_ID)
         ?.scrollIntoView({ behavior: "smooth" });

@@ -25,6 +25,7 @@ import { pricingRouter } from '../modules/pricing/pricing.routes'
 import { rewardsCreditRouter } from '../modules/rewards-credit/rewards-credit.routes'
 import { carriersRouter } from '../modules/carriers/carriers.routes'
 import { invitationsRouter } from '../modules/invitations/invitations.routes'
+import { paymentsRouter } from '../modules/payments/payments.routes'
 
 export const v1Router = Router()
 
@@ -54,3 +55,4 @@ v1Router.use('/pricing',           pricingRouter)
 v1Router.use('/rewards-credit',    rewardsCreditRouter)
 v1Router.use('/carriers',          carriersRouter)
 v1Router.use('/invitations',       invitationsRouter)
+v1Router.use('/payments',          paymentsRouter)

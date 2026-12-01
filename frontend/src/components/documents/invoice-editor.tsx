@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
+import { useTaxSettings } from "@/hooks/use-pricing";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -188,11 +189,18 @@ export function InvoiceEditor({ profileId, invoice, redirectTo, isAdmin, loadId,
       terms:               invoice?.terms ?? "Payment due within 30 days of invoice date.",
       paymentInstructions: invoice?.payment_instructions ?? "",
       discount:            invoice?.discount ?? 0,
-      taxRate:             invoice?.tax_rate ?? 0.1,
+      taxRate:             invoice?.tax_rate ?? 0,
       amountPaid:          invoice?.amount_paid ?? 0,
     },
     mode: "onTouched",
   });
+
+  // New documents (and unpriced requests) pick up HST when it is switched on.
+  const hstRate = useTaxSettings().data?.data.rate ?? 0;
+  useEffect(() => {
+    if (!invoice && hstRate > 0) form.setValue("taxRate", hstRate);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hstRate]);
 
   const watchedDiscount   = form.watch("discount");
   const watchedTaxRate    = form.watch("taxRate");

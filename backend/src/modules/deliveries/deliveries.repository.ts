@@ -53,6 +53,8 @@ const LIST_SELECT = `
 // DETAIL_SELECT: full projection for single-record fetch.
 const DETAIL_SELECT = `
   shipment_id,
+  carrier_cancellation_fee,
+  cancellation_refund,
   load_number,
   shipment_type,
   service_type,

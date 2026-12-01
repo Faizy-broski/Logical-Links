@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { TaxSettingsCard } from "@/components/pricing/tax-settings-card";
 import { Truck, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -194,6 +195,8 @@ export default function DeliveryRateLibraryPage() {
             </Button>
           )}
         </div>
+
+        <TaxSettingsCard />
 
         {isLoading ? (
           <div className="h-64 animate-pulse rounded-2xl bg-card-border" />

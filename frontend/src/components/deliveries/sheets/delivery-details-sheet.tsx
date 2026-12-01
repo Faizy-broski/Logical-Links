@@ -31,6 +31,7 @@ import {
   CalendarClock,
 } from "lucide-react";
 
+import { CancellationCard } from "@/components/deliveries/cancellation-card";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { StatusBadge } from "@/components/deliveries/status-badge";
@@ -733,6 +734,16 @@ export function DeliveryDetailsSheet({
                   </div>
                 </div>
               </div>
+
+              {/* Corporate cancellation: carrier fee and refund */}
+              {isAdmin && delivery.status === "cancelled" && delivery.account_id && (
+                <CancellationCard
+                  key={delivery.shipment_id}
+                  deliveryId={delivery.shipment_id}
+                  carrierFee={delivery.carrier_cancellation_fee}
+                  refund={delivery.cancellation_refund}
+                />
+              )}
 
               {/* Live Location (Mapbox) */}
               <DeliveryMap event={trackingEvents[0] ?? null} />

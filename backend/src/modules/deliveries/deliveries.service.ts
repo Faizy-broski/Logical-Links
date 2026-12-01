@@ -943,3 +943,58 @@ export async function unarchiveDelivery(
   const { data } = await deliveriesRepo.findById(id)
   return data
 }
+
+// Corporate cancellation settlement: the admin records what the carrier actually
+// charged. The refund is what the customer paid minus that fee; once transport has
+// started the admin decides the refund after reviewing the costs incurred. The
+// linked invoice shows the fee as a separate adjustment.
+export async function settleCancellation(
+  id: string,
+  dto: { carrierFee: number; refundAmount?: number },
+  adminId: string,
+) {
+  const { data: shipment } = await supabase
+    .from('shipments')
+    .select('shipment_id, load_number, status, account_id')
+    .eq('shipment_id', id)
+    .maybeSingle()
+  if (!shipment) throw AppError.notFound('Delivery')
+  if (!shipment.account_id) throw AppError.badRequest('This applies to corporate deliveries. Refund residential payments from the Payments page')
+  if (shipment.status !== 'cancelled') throw AppError.badRequest('Cancel the delivery first')
+
+  const { data: history } = await supabase
+    .from('shipment_status_history')
+    .select('new_status')
+    .eq('shipment_id', id)
+    .in('new_status', ['picked_up', 'in_transit', 'out_for_delivery'])
+    .limit(1)
+  const transportStarted = (history ?? []).length > 0
+
+  const { data: invoices } = await supabase.from('invoices').select('id, amount_paid').eq('load_id', id)
+  const paid = (invoices ?? []).reduce((sum, i) => sum + Number(i.amount_paid ?? 0), 0)
+
+  if (transportStarted && dto.refundAmount === undefined) {
+    throw AppError.badRequest('Transportation had started. Review the costs and enter the refund amount')
+  }
+  const refund = transportStarted ? dto.refundAmount! : Math.max(0, Math.round((paid - dto.carrierFee) * 100) / 100)
+  if (refund > paid) throw AppError.badRequest(`The refund cannot exceed the $${paid.toFixed(2)} paid`)
+
+  const { error } = await supabase
+    .from('shipments')
+    .update({ carrier_cancellation_fee: dto.carrierFee, cancellation_refund: refund })
+    .eq('shipment_id', id)
+  if (error) throw AppError.internal('Failed to save the cancellation fee', error)
+
+  const { error: invError } = await supabase
+    .from('invoices')
+    .update({ cancellation_fee: dto.carrierFee, cancellation_refund: refund })
+    .eq('load_id', id)
+  if (invError) throw AppError.internal('Fee saved but the invoice could not be updated', invError)
+
+  void notificationsService.notifyAllAdmins(
+    'shipment_cancelled', 'Cancellation settled',
+    `${shipment.load_number ?? id}: carrier fee $${dto.carrierFee.toFixed(2)}, refund due $${refund.toFixed(2)}.`,
+    'delivery', id, adminId,
+  )
+  return { carrierFee: dto.carrierFee, refund, paid, transportStarted, invoicesUpdated: (invoices ?? []).length }
+}

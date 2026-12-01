@@ -418,6 +418,8 @@ export const DELIVERY_STATUS_COLORS: Record<DeliveryStatus, string> = {
 
 export type Delivery = {
   shipment_id:          string;
+  carrier_cancellation_fee?: number | null;
+  cancellation_refund?:      number | null;
   load_number:          string;
   shipment_type:        DeliveryType;
   /** Specific last-mile service (courier/medical/grocery/etc) when shipment_type is 'last_mile'. */
@@ -933,6 +935,9 @@ export type Invoice = {
   tax:                   number;
   total:                 number;
   amount_paid:           number;
+  cancellation_fee?:    number | null;
+  cancellation_refund?: number | null;
+  carrier_cancellation_fee?: number | null;
   balance_due:           number;
   currency:              string;
   pdf_url:               string | null;
@@ -1192,6 +1197,9 @@ export type ApplyRewardsCreditResult = {
 };
 
 export type PriceBreakdown = {
+  taxRate:                number;
+  tax:                    number;
+  total:                  number;
   serviceType:            string;
   label:                  string;
   baseFee:                number;

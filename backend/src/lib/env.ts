@@ -51,6 +51,14 @@ const envSchema = z.object({
   // Public URL of the website, used to build links inside emails
   // (e.g. the account-activation link). No trailing slash.
   FRONTEND_URL: z.string().url().default('http://localhost:3000'),
+
+  // ── Stripe (residential card payments) ──────────────────────────────────────
+  // Leave unset to keep booking without payment.
+  STRIPE_SECRET_KEY:     z.string().optional(),
+  STRIPE_WEBHOOK_SECRET: z.string().optional(),
+
+  // Server-side Mapbox token for driving distance (no URL restrictions).
+  MAPBOX_TOKEN: z.string().optional(),
 })
 
 const parsed = envSchema.safeParse(process.env)

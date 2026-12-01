@@ -1,3 +1,4 @@
+import { drivingDistanceKm } from '../pricing/distance.service'
 import { supabase } from '../../services/supabase.service'
 import { AppError } from '../../lib/errors'
 import * as repo from './quotations.repository'
@@ -250,6 +251,16 @@ export async function createQuotation(dto: CreateQuotationDto, createdBy: string
 // decides. The quotation is created here directly at its final status,
 // 'accepted' or 'rejected' — it never passes through 'sent', since it was
 // never sent to anyone for review.
+// The distance that sets the price is the driving distance between the two map
+// points, worked out on the server - never taken from the browser's own number.
+export async function withServerDistance(dto: DecideAutoQuoteDto): Promise<DecideAutoQuoteDto> {
+  const distanceKm = await drivingDistanceKm(
+    { lat: dto.originLat, lng: dto.originLng },
+    { lat: dto.destinationLat, lng: dto.destinationLng },
+  )
+  return { ...dto, distanceKm }
+}
+
 export async function decideAutoQuote(
   dto: DecideAutoQuoteDto,
   callerId: string,
@@ -265,6 +276,7 @@ export async function decideAutoQuote(
       : Promise.resolve({ data: null as { account_name: string } | null }),
   ])
 
+  dto = await withServerDistance(dto)
   const breakdown = await pricingService.calculateDeliveryPrice({
     serviceType:          dto.serviceType,
     serviceLevel:         dto.serviceLevel,
@@ -336,6 +348,7 @@ export async function decideAutoQuote(
       preferredDeliveryDate: dto.preferredDeliveryDate,
       notes:                dto.notes ?? null,
       items,
+      taxRate: breakdown.taxRate,
     } as CreateQuotationDto,
     callerId,
   )
@@ -659,12 +672,12 @@ async function createDeliveryFromAcceptedQuotation(
     originCity:           quotation.origin_city as string,
     originState:          quotation.origin_state as string,
     originPostcode:       quotation.origin_postcode as string,
-    originCountry:        'Australia',
+    originCountry:        'Canada',
     destinationAddress:   quotation.destination_address as string,
     destinationCity:      quotation.destination_city as string,
     destinationState:     quotation.destination_state as string,
     destinationPostcode:  quotation.destination_postcode as string,
-    destinationCountry:   'Australia',
+    destinationCountry:   'Canada',
     cargoDescription:     quotation.cargo_description as string,
     weightKg:             (quotation.weight_kg as number | null) ?? undefined,
     pieces:               (quotation.pieces as number | null) ?? undefined,

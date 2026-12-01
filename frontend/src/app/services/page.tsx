@@ -1,5 +1,8 @@
 ﻿"use client";
 
+import { useAuthStore } from "@/store/auth.store";
+import { setPostAuthReturn } from "@/lib/pending-intent";
+import { toastInfo } from "@/lib/toast";
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -216,6 +219,30 @@ const SERVICE_MAP = Object.fromEntries(
 export default function ServicesPage() {
   const [activeId, setActiveId] = useState<string>("ftl");
   const requestQuote = useQuoteGate();
+  const authUser = useAuthStore((s) => s.user);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+
+  // Consultancy -> the general inquiry form (no sign-in needed). Courier "Book Now"
+  // -> the residential booking form; visitors who are not signed in are asked to
+  // sign in or register first and land there afterwards. Everything else keeps
+  // the quote flow.
+  function handleCta(id: string) {
+    if (id === "consultancy") {
+      router.push("/#inquiry");
+      return;
+    }
+    if (id === "courier") {
+      if (!isAuthenticated) {
+        setPostAuthReturn("/residential/quotations");
+        toastInfo("Sign in to book", "Sign in or create an account to book your delivery.");
+        router.push("/login");
+        return;
+      }
+      router.push(authUser?.role === "corporate" ? "/corporate/quotations/request" : "/residential/quotations");
+      return;
+    }
+    requestQuote(() => router.push("/#quote"));
+  }
   const router = useRouter();
 
   useEffect(() => {
@@ -332,7 +359,7 @@ export default function ServicesPage() {
 
                   <button
                     type="button"
-                    onClick={() => requestQuote(() => router.push("/#quote"))}
+                    onClick={() => handleCta(active.id)}
                     className="mt-8 inline-block rounded-[8px] bg-primary px-8 py-3 text-sm font-bold uppercase tracking-wide text-white shadow-sm transition-colors hover:bg-primary-dark"
                   >
                     {active.ctaLabel}

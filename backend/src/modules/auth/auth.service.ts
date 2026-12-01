@@ -1,5 +1,6 @@
 import { supabase, createAuthVerificationClient } from '../../services/supabase.service'
 import { AppError } from '../../lib/errors'
+import { healCorporateLogin } from './heal-login'
 import { deactivatedError, isDeactivatedEmail, ACCOUNT_DEACTIVATED_CODE } from '../../lib/user-lookup'
 import { env } from '../../lib/env'
 import {
@@ -154,11 +155,18 @@ export async function login(
   // Fetch role + account status from our own profiles table.
   // The role lives here because auth.users is managed by Supabase
   // and should not be extended with application-level attributes.
-  const { data: profile, error: profileError } = await supabase
+  const loadProfile = () => supabase
     .from('profiles')
     .select('role, company_role, admin_role, full_name, avatar_url, is_active, account_id, mfa_enabled, signup_completed')
     .eq('id', data.user.id)
     .single()
+  let { data: profile, error: profileError } = await loadProfile()
+
+  // The password is correct. If the login is off while the dashboard shows the
+  // company as Onboarding / Active, repair it instead of rejecting the customer.
+  if (profile && !profile.is_active && await healCorporateLogin(data.user.id, data.user.email ?? dto.email)) {
+    ;({ data: profile, error: profileError } = await loadProfile())
+  }
 
   if (profileError || !profile) {
     logger.error('Profile missing for authenticated user', { userId: data.user.id })

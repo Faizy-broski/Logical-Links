@@ -1,3 +1,4 @@
+import { getTaxSettings } from '../pricing/tax.service'
 import { AppError } from '../../lib/errors'
 import * as repo from './invoices.repository'
 import * as quotationsRepo from '../quotations/quotations.repository'
@@ -92,6 +93,12 @@ export async function createInvoice(dto: CreateInvoiceDto, createdBy: string) {
   const amountPaid = dto.amountPaid ?? 0
   const { subtotal, tax, total, balanceDue } = computeTotals(items, dto.discount ?? 0, dto.taxRate ?? 0, amountPaid)
 
+  const taxSettings = await getTaxSettings()
+  let notes = dto.notes ?? null
+  if (tax > 0 && taxSettings.registrationNumber && !notes?.includes(taxSettings.registrationNumber)) {
+    notes = [notes, `HST Registration No: ${taxSettings.registrationNumber}`].filter(Boolean).join('\n')
+  }
+
   const { data: invoice, error } = await repo.create({
     profile_id:           dto.profileId,
     load_id:              dto.loadId ?? null,
@@ -105,7 +112,7 @@ export async function createInvoice(dto: CreateInvoiceDto, createdBy: string) {
     customer_email:       dto.customerEmail ?? null,
     customer_phone:       dto.customerPhone ?? null,
     billing_address:      dto.billingAddress ?? null,
-    notes:                dto.notes ?? null,
+    notes,
     terms:                dto.terms ?? null,
     payment_instructions: dto.paymentInstructions ?? null,
     subtotal,

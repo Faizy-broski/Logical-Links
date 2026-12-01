@@ -1,3 +1,6 @@
+import { z } from 'zod'
+import { ok } from '../../lib/response'
+import { settleCancellation } from './deliveries.service'
 import { Router } from 'express'
 import { authMiddleware } from '../../middleware/auth.middleware'
 import { requireAdmin, requirePermission, requirePermissionIfAdmin } from '../../middleware/role.middleware'
@@ -127,4 +130,15 @@ deliveriesRouter.post(
   requirePermission('deliveries.assign'),
   validate(assignEmployeesSchema),
   deliveriesController.assignEmployees,
+)
+
+deliveriesRouter.post(
+  '/:id/cancellation-settlement',
+  authMiddleware,
+  requireAdmin,
+  requirePermission('invoices.refund'),
+  validate(z.object({ carrierFee: z.number().min(0), refundAmount: z.number().min(0).optional() })),
+  async (req, res, next) => {
+    try { ok(res, await settleCancellation(String(req.params.id), req.body, req.user!.id), 'Cancellation saved') } catch (err) { next(err) }
+  },
 )

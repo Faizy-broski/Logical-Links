@@ -90,7 +90,7 @@ export function DeliveryMap({ event }: Props) {
         container: containerRef.current,
         style: MAPBOX_STYLE,
         center: coords,
-        zoom: 10,
+        zoom: 12,
         attributionControl: false,
       });
       mapRef.current.addControl(new mapboxgl.NavigationControl(), "top-right");
@@ -99,7 +99,7 @@ export function DeliveryMap({ event }: Props) {
       mapRef.current.on("error", (e) => console.warn("[map] Mapbox error:", e?.error?.message ?? e));
       mapRef.current.once("load", () => mapRef.current?.resize());
     } else {
-      mapRef.current.flyTo({ center: coords, zoom: 10 });
+      mapRef.current.flyTo({ center: coords, zoom: 12 });
     }
 
     if (markerRef.current) {

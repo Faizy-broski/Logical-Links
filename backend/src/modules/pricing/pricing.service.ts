@@ -1,3 +1,4 @@
+import { getTaxSettings } from './tax.service'
 import { AppError } from '../../lib/errors'
 import * as ratesRepo from '../delivery-rates/delivery-rates.repository'
 import * as chargesRepo from '../additional-charges/additional-charges.repository'
@@ -23,6 +24,9 @@ export interface PriceBreakdown {
   additionalCharges: { key: string; label: string; amount: number }[]
   additionalChargesTotal: number
   subtotal:         number // deliveryCharge + weightCharge + additionalChargesTotal
+  taxRate:          number // fraction; 0 while HST is switched off
+  tax:              number
+  total:            number // subtotal + tax
 }
 
 // Shared calculation used two ways (Aug 3 PDF): triggered manually by an admin
@@ -68,6 +72,9 @@ export async function calculateDeliveryPrice(dto: CalculatePriceDto): Promise<Pr
   }
 
   const additionalChargesTotal = additionalCharges.reduce((sum, c) => sum + c.amount, 0)
+  const subtotal = Math.round((deliveryCharge + weightCharge + additionalChargesTotal) * 100) / 100
+  const { rate: taxRate } = await getTaxSettings()
+  const tax = Math.round(subtotal * taxRate * 100) / 100
 
   return {
     serviceType:    rate.service_type,
@@ -86,7 +93,10 @@ export async function calculateDeliveryPrice(dto: CalculatePriceDto): Promise<Pr
     weightCharge,
     additionalCharges,
     additionalChargesTotal,
-    subtotal: Math.round((deliveryCharge + weightCharge + additionalChargesTotal) * 100) / 100,
+    subtotal,
+    taxRate,
+    tax,
+    total: Math.round((subtotal + tax) * 100) / 100,
   }
 }
 

@@ -17,15 +17,15 @@ import { TermsAcceptanceModal, TERMS_VERSION } from "@/components/documents/term
 import { QuotationStatusBadge } from "@/components/documents/document-status-badge";
 import { QuotationDetailsSheet } from "@/components/documents/sheets/quotation-details-sheet";
 
-import { geocodeAddressFull, haversineDistanceKm, type AddressSuggestion, type Coordinates } from "@/lib/utils/geocode";
+import { geocodeAddressFull, type AddressSuggestion, type Coordinates } from "@/lib/utils/geocode";
 import { dateInputValueToIso } from "@/lib/utils/format-date";
 import { useDeliveryRates } from "@/hooks/use-delivery-rates";
 import { useServiceLevels } from "@/hooks/use-service-levels";
 import { useAdditionalCharges } from "@/hooks/use-additional-charges";
-import { useCalculatePrice } from "@/hooks/use-pricing";
+import { useCalculatePrice, useDrivingDistance } from "@/hooks/use-pricing";
 import { useMe } from "@/hooks/use-users";
 import { useRewardsCreditSummary } from "@/hooks/use-rewards-credit";
-import { useDecideResidentialQuote, useQuotations } from "@/hooks/use-quotations";
+import { useDecideResidentialQuote, useStartCheckout, useConfirmPayment, useQuotations } from "@/hooks/use-quotations";
 import type { DecideAutoQuoteDto, PriceBreakdown } from "@/types/api.types";
 
 function fmtDate(d: string) {
@@ -82,7 +82,7 @@ export default function ResidentialQuotationsPage() {
   const rewardsPoints = rewardsRes?.data.points ?? 0;
   const rewardsCredit = rewardsRes?.data.creditAvailable ?? 0;
   // Preview only — the backend re-caps against the authoritative quote total.
-  const quoteTotal = breakdown?.subtotal ?? 0;
+  const quoteTotal = breakdown?.total ?? 0;   // includes HST when switched on
   const rewardsDiscount = applyRewards
     ? Math.min(rewardsCredit, Math.round(quoteTotal * 0.5 * 100) / 100)
     : 0;
@@ -90,6 +90,39 @@ export default function ResidentialQuotationsPage() {
 
   const calculateMut = useCalculatePrice();
   const decideMut = useDecideResidentialQuote();
+  const checkoutMut = useStartCheckout();
+  const confirmPaymentMut = useConfirmPayment();
+
+  // Back from Stripe: confirm the payment (the server books it once) or say it was cancelled.
+  const paymentHandled = useRef(false);
+  useEffect(() => {
+    if (paymentHandled.current) return;
+    const params = new URLSearchParams(window.location.search);
+    const result = params.get("checkout");
+    if (!result) return;
+    paymentHandled.current = true;
+    window.history.replaceState(null, "", window.location.pathname);
+    if (result === "cancelled") {
+      toast.info("Payment cancelled — nothing was booked or charged");
+      return;
+    }
+    const sessionId = params.get("session_id");
+    if (!sessionId) return;
+    confirmPaymentMut
+      .mutateAsync(sessionId)
+      .then((res) => {
+        if (res.data.status === "failed") {
+          toast.error("Your payment was received, but we could not finish the booking. Our team will contact you.");
+        } else if (res.data.status === "unpaid") {
+          toast.info("Your payment is still processing. Your delivery will appear once it clears.");
+        } else {
+          toast.success("Payment received — your delivery has been booked");
+          router.push("/residential/deliveries");
+        }
+      })
+      .catch((err) => toast.error((err as Error).message));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const { data: pastQuotesRes, isLoading: pastQuotesLoading } = useQuotations({ sortBy: "created_at", sortDir: "desc", limit: 10 });
   const pastQuotes = pastQuotesRes?.data ?? [];
 
@@ -143,9 +176,7 @@ export default function ResidentialQuotationsPage() {
     }
   }, [levels, serviceLevel]);
 
-  const distanceKm = origin.coords && destination.coords
-    ? Math.round(haversineDistanceKm(origin.coords, destination.coords) * 10) / 10
-    : null;
+  const distanceKm = useDrivingDistance(origin.coords ?? null, destination.coords ?? null);
 
   // Fills coords AND city/state/postcode from a plain blur (typed address,
   // never clicked from the dropdown) — mirrors what handleAddressSelect does,
@@ -249,7 +280,13 @@ export default function ResidentialQuotationsPage() {
 
   async function handleConfirmAccept() {
     try {
-      await decideMut.mutateAsync(buildDecideDto("accept"));
+      const dto = buildDecideDto("accept");
+      const checkout = await checkoutMut.mutateAsync(dto);
+      if (checkout.data.enabled && checkout.data.url) {
+        window.location.href = checkout.data.url;   // Stripe's hosted payment page
+        return;
+      }
+      await decideMut.mutateAsync(dto);
       toast.success("Quote accepted — your delivery has been created");
       setTermsOpen(false);
       router.push("/residential/deliveries");
@@ -295,7 +332,7 @@ export default function ResidentialQuotationsPage() {
     <div className="w-full">
       <div className="mx-auto w-full max-w-7xl space-y-6">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">Get a Quote</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">Book a Delivery</p>
           <h1 className="mt-2 text-3xl font-bold text-foreground">Instant Delivery Quote</h1>
           <p className="mt-2 text-sm text-muted">
             Tell us where and what you need delivered — we&apos;ll price it instantly.
@@ -484,7 +521,13 @@ export default function ResidentialQuotationsPage() {
                       <p className="text-xs text-muted">No charges on this quote.</p>
                     )}
                     <div className="border-t border-card-border pt-1.5">
-                      <Row label={rewardsDiscount > 0 ? "Subtotal" : "Total"} value={quoteTotal} bold={rewardsDiscount === 0} />
+                      {(breakdown?.tax ?? 0) > 0 && (
+                        <>
+                          <Row label="Subtotal" value={breakdown!.subtotal} />
+                          <Row label={`HST (${Math.round(breakdown!.taxRate * 1000) / 10}%)`} value={breakdown!.tax} />
+                        </>
+                      )}
+                      <Row label={rewardsDiscount > 0 ? "Before rewards" : "Total"} value={quoteTotal} bold={rewardsDiscount === 0} />
                     </div>
                     {rewardsDiscount > 0 && (
                       <>

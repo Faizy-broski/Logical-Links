@@ -10,6 +10,7 @@ import { notFoundMiddleware } from './middleware/not-found.middleware'
 import { errorMiddleware } from './middleware/error.middleware'
 import { supabase } from './services/supabase.service'
 import { v1Router } from './routes/v1'
+import { stripeWebhook } from './modules/payments/payments.routes'
 
 // Defined outside createApp so error middleware can reuse the same origin check.
 export const corsOptions: CorsOptions = {
@@ -54,6 +55,9 @@ export function createApp(): express.Application {
   // 429s from ordinary multi-tab usage, not abuse. Login/MFA keep their own
   // tight authLimiter (see auth.routes.ts) — that's the actual brute-force
   // surface and stays protected.
+
+  // Stripe signs the raw request bytes, so this must come before express.json().
+  app.post('/api/v1/payments/webhook', express.raw({ type: 'application/json' }), stripeWebhook)
 
   // ── Body parsing ──────────────────────────────────────────────────────────
   app.use(express.json({ limit: '1mb' }))
