@@ -2,7 +2,7 @@ import Stripe from 'stripe'
 import { supabase } from '../../services/supabase.service'
 import { AppError } from '../../lib/errors'
 import { logger } from '../../lib/logger'
-import { env } from '../../lib/env'
+import { env, isOriginAllowed } from '../../lib/env'
 import * as pricingService from '../pricing/pricing.service'
 import * as quotationsService from '../quotations/quotations.service'
 import * as rewardsCreditService from '../rewards-credit/rewards-credit.service'
@@ -18,13 +18,20 @@ export function paymentsEnabled(): boolean {
 
 const siteUrl = () => env.FRONTEND_URL.replace(/\/+$/, '')
 
+// Send the customer back to the SAME address they started from (www / non-www /
+// localhost keep separate logins), but only to an origin the API already trusts.
+function returnBase(origin?: string): string {
+  if (origin && isOriginAllowed(origin)) return origin.replace(/\/+$/, '')
+  return siteUrl()
+}
+
 // ── 1. Start checkout ─────────────────────────────────────────────────────────
 // The price is always calculated here from the rate cards; nothing the browser
 // says about the amount is used.
 export async function startCheckout(
   dto: DecideAutoQuoteDto,
   user: { id: string; email: string },
-  context: { ipAddress?: string; userAgent?: string },
+  context: { ipAddress?: string; userAgent?: string; origin?: string },
 ) {
   if (!stripe) return { enabled: false as const, url: null }
   if (dto.decision !== 'accept') throw AppError.badRequest('Only an accepted quote can be paid')
@@ -75,8 +82,8 @@ export async function startCheckout(
     }],
     payment_intent_data: { receipt_email: priced.customerEmail || user.email },
     metadata: { checkout_id: row.id as string },
-    success_url: `${siteUrl()}/residential/quotations?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url:  `${siteUrl()}/residential/quotations?checkout=cancelled`,
+    success_url: `${returnBase(context.origin)}/residential/quotations?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url:  `${returnBase(context.origin)}/residential/quotations?checkout=cancelled`,
   })
 
   await supabase.from('payment_checkouts').update({ stripe_session_id: session.id }).eq('id', row.id)
