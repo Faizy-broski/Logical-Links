@@ -27,6 +27,7 @@ import {
   DollarSign,
   Mail,
   Container,
+  Briefcase,
 } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import { getSidebarTheme, getSidebarThemeById } from "@/lib/utils/sidebar-theme";
@@ -49,6 +50,7 @@ const baseNavigation = [
   { label: "Deliveries", href: "/admin/deliveries", icon: Truck, permission: "deliveries.view" },
   { label: "Residential Customers", href: "/admin/residential", icon: UserCircle2, permission: "customers.view" },
   { label: "Corporate Customers", href: "/admin/corporate-customers", icon: Building2, permission: "customers.view" },
+  { label: "Business Prospects", href: "/admin/prospects", icon: Briefcase, permission: "customers.view" },
   { label: "Carriers", href: "/admin/carriers", icon: Container, permission: "carriers.view" },
   { label: "Quotations", href: "/admin/quotations", icon: FileQuestion, permission: "quotations.view" },
   { label: "Invoices", href: "/admin/invoices", icon: FileText, permission: "invoices.view" },
@@ -101,10 +103,10 @@ export default function AdminSidebar({ isOpen = false, onClose }: Props) {
   const navigation = [
     ...baseNavigation.slice(0, 2),
     ...(canViewEmployees ? [{ label: "Employees", href: "/admin/employees", icon: Shield }] : []),
-    ...baseNavigation.slice(2, 13),
+    ...baseNavigation.slice(2, 14),
     ...(canViewPricing ? [{ label: "Pricing Settings", href: "/admin/settings/delivery-rates", icon: DollarSign }] : []),
     ...(canManagePermissions ? [{ label: "Roles & Permissions", href: "/admin/settings/roles", icon: Settings }] : []),
-    ...baseNavigation.slice(13),
+    ...baseNavigation.slice(14),
   ].filter((item) => !("permission" in item) || item.permission === null || permissionMap[item.permission]);
 
   const [mode, setMode] = useState<SidebarMode>("expanded");

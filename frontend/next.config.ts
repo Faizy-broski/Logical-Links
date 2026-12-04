@@ -49,6 +49,17 @@ const nextConfig: NextConfig = {
     ]
   },
 
+  // The Private Business Introduction is only for people given the QR code or
+  // link: tell every crawler not to index it, follow it or cache it.
+  async headers() {
+    return [
+      {
+        source: '/private-business-introduction',
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive, noimageindex' }],
+      },
+    ]
+  },
+
   // Standalone output for Docker / EC2 deployment if needed
   // output: 'standalone',
 }
