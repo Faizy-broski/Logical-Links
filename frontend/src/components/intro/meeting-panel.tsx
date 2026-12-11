@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarCheck, Check, ChevronDown, Loader2, X } from "lucide-react";
+import { CalendarCheck, Check, ChevronDown, ChevronLeft, ChevronRight, Loader2, X } from "lucide-react";
 import { api, type ApiResponse } from "@/lib/api";
 
 const ACCENT = "#B8925A";
@@ -33,6 +33,76 @@ function dayParts(date: string) {
     month: d.toLocaleDateString("en-CA", { month: "short" }),
     long: d.toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric" }),
   };
+}
+
+const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+const pad = (n: number) => String(n).padStart(2, "0");
+
+// A real month calendar. Only days that still have open times can be chosen.
+function MonthCalendar({ available, value, onSelect }: {
+  available: string[]; value: string | null; onSelect: (date: string) => void;
+}) {
+  const open = new Set(available);
+  const [fy, fm] = available[0].split("-").map(Number);
+  const [ly, lm] = available[available.length - 1].split("-").map(Number);
+  const [view, setView] = useState({ y: fy, m: fm - 1 });
+
+  const firstWeekday = new Date(view.y, view.m, 1).getDay();
+  const daysInMonth = new Date(view.y, view.m + 1, 0).getDate();
+  const canPrev = view.y > fy || (view.y === fy && view.m > fm - 1);
+  const canNext = view.y < ly || (view.y === ly && view.m < lm - 1);
+  const step = (delta: number) => setView((v) => {
+    const d = new Date(v.y, v.m + delta, 1);
+    return { y: d.getFullYear(), m: d.getMonth() };
+  });
+
+  return (
+    <div className="rounded-lg border bg-white p-3" style={{ borderColor: LINE }}>
+      <div className="mb-2 flex items-center justify-between">
+        <button type="button" onClick={() => step(-1)} disabled={!canPrev} aria-label="Previous month"
+          className="rounded-md p-1.5 hover:bg-[#F9F4EB] disabled:opacity-30">
+          <ChevronLeft className="h-4 w-4" />
+        </button>
+        <p className="text-sm font-semibold">
+          {new Date(view.y, view.m, 1).toLocaleDateString("en-CA", { month: "long", year: "numeric" })}
+        </p>
+        <button type="button" onClick={() => step(1)} disabled={!canNext} aria-label="Next month"
+          className="rounded-md p-1.5 hover:bg-[#F9F4EB] disabled:opacity-30">
+          <ChevronRight className="h-4 w-4" />
+        </button>
+      </div>
+      <div className="grid grid-cols-7 gap-1 text-center">
+        {WEEKDAYS.map((w) => (
+          <span key={w} className="py-1 text-[11px] font-semibold uppercase tracking-wider" style={{ color: ACCENT }}>{w}</span>
+        ))}
+        {Array.from({ length: firstWeekday }, (_, i) => <span key={`b${i}`} />)}
+        {Array.from({ length: daysInMonth }, (_, i) => {
+          const day = i + 1;
+          const key = `${view.y}-${pad(view.m + 1)}-${pad(day)}`;
+          const isOpen = open.has(key);
+          const on = key === value;
+          return (
+            <button
+              key={key}
+              type="button"
+              disabled={!isOpen}
+              onClick={() => onSelect(key)}
+              aria-pressed={on}
+              aria-label={isOpen ? `${key}, times available` : `${key}, unavailable`}
+              className="h-9 rounded-md text-sm transition-colors disabled:cursor-not-allowed"
+              style={{
+                background: on ? ACCENT : isOpen ? "#F9F4EB" : "transparent",
+                color: on ? "#fff" : isOpen ? TEXT : "#B7BEC4",
+                fontWeight: isOpen ? 600 : 400,
+              }}
+            >
+              {day}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 const inputCls =
@@ -208,7 +278,7 @@ export function MeetingPanel({ open, onClose }: { open: boolean; onClose: () => 
                 {services.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {services.map((s) => (
-                      <span key={s} className="rounded-full px-2.5 py-1 text-xs" style={{ background: LINE }}>{s}</span>
+                      <span key={s} className="rounded-md px-2.5 py-1 text-xs" style={{ background: LINE }}>{s}</span>
                     ))}
                   </div>
                 )}
@@ -226,26 +296,11 @@ export function MeetingPanel({ open, onClose }: { open: boolean; onClose: () => 
                   <p className="text-sm opacity-75">There are no open times right now. Please check back soon or email us.</p>
                 ) : (
                   <>
-                    <div className="flex gap-2 overflow-x-auto pb-2">
-                      {days.map((d) => {
-                        const p = dayParts(d.date);
-                        const on = d.date === activeDate;
-                        return (
-                          <button
-                            key={d.date}
-                            type="button"
-                            onClick={() => { setDate(d.date); setSlot(null); }}
-                            aria-pressed={on}
-                            className="flex w-16 shrink-0 flex-col items-center rounded-lg border px-2 py-2 text-center transition-colors"
-                            style={{ borderColor: on ? ACCENT : LINE, background: on ? ACCENT : "#fff", color: on ? "#fff" : TEXT }}
-                          >
-                            <span className="text-[11px] font-medium uppercase opacity-80">{p.weekday}</span>
-                            <span className="text-xl font-bold leading-tight">{p.day}</span>
-                            <span className="text-[11px] opacity-80">{p.month}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
+                    <MonthCalendar
+                      available={days.map((d) => d.date)}
+                      value={activeDate}
+                      onSelect={(d) => { setDate(d); setSlot(null); }}
+                    />
                     {activeDate ? (
                       <div className="mt-3">
                         <p className="mb-2 text-sm font-semibold">{dayParts(activeDate).long}</p>

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Copy, Download, QrCode } from "lucide-react";
-import QRCode from "qrcode";
+import { styledQrPng } from "@/lib/styled-qr";
 
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
@@ -20,7 +20,7 @@ export function IntroQrDialog({ open, onClose }: { open: boolean; onClose: () =>
     // Use the address the admin is on (the live site), so the code always matches production.
     const u = `${window.location.origin}${INTRO_PATH}`;
     setUrl(u);
-    QRCode.toDataURL(u, { width: 1024, margin: 2, errorCorrectionLevel: "H", color: { dark: "#283946", light: "#FFFFFF" } })
+    styledQrPng(u, 1200)
       .then(setPng)
       .catch(() => toast.error("Could not generate the QR code"));
   }, [open]);
