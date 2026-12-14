@@ -1,7 +1,8 @@
 import { supabase, createAuthVerificationClient } from '../../services/supabase.service'
 import { AppError } from '../../lib/errors'
 import { healCorporateLogin } from './heal-login'
-import { deactivatedError, isDeactivatedEmail, ACCOUNT_DEACTIVATED_CODE } from '../../lib/user-lookup'
+import { deactivatedError, isDeactivatedEmail, findUserByEmail, ACCOUNT_DEACTIVATED_CODE } from '../../lib/user-lookup'
+import { purgeOrAnonymiseProfile } from '../../lib/profile-purge'
 import { env } from '../../lib/env'
 import {
   signAccessToken,
@@ -491,6 +492,13 @@ export async function register(
   dto: RegisterDto,
   context: { ipAddress?: string; userAgent?: string } = {},
 ) {
+  // An account an admin (or the customer) deleted from the dashboard keeps its
+  // login so it can be restored. If that same email signs up again, release the
+  // old login first (deleted outright, or anonymised when it has history) so the
+  // address can be registered fresh. Merely deactivated accounts are NOT freed.
+  const holder = await findUserByEmail(dto.email)
+  if (holder?.deletedAt) await purgeOrAnonymiseProfile(holder.userId, 'Removed customer')
+
   // Use admin API to skip email confirmation — backend-managed registration flow
   const { data, error } = await supabase.auth.admin.createUser({
     email: dto.email,

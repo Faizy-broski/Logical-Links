@@ -235,16 +235,16 @@ export function IntroDeck() {
                       Next <ArrowRight className="h-4 w-4" />
                     </button>
                   </div>
-                  <div className="relative order-first h-52 w-full md:absolute md:inset-y-0 md:right-0 md:order-none md:h-auto md:w-[56%]">
+                  <div className="relative order-first h-52 w-full md:absolute md:inset-0 md:order-none md:h-auto md:w-full">
                     <Image
                       src="/intro/welcome.jpg"
                       alt="A Logical Links representative"
                       fill
                       priority
                       sizes="(min-width: 768px) 560px, 100vw"
-                      className="object-cover object-[88%_center]"
+                      className="object-cover object-[70%_center]"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-[#FCFAF5] md:bg-gradient-to-r md:from-[#FCFAF5] md:via-[#FCFAF5]/40 md:to-transparent" />
+                    <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-[#FCFAF5] md:bg-gradient-to-r md:from-[#FCFAF5] md:from-30% md:via-[#FCFAF5]/70 md:via-45% md:to-transparent md:to-65%" />
                   </div>
                 </div>
               </Slide>
