@@ -46,7 +46,7 @@ function RotatingTagline() {
 export default function Hero() {
   return (
     <section id="hero">
-      <div className="max-w-6xl mx-auto pt-24 pb-20 text-start">
+      <div className="max-w-6xl mx-auto pt-24 pb-20 px-6 text-start">
         <motion.h1
           initial={{ opacity: 0, y: 40 }}
           animate={{ opacity: 1, y: 0 }}
